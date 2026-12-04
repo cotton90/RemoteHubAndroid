@@ -14,6 +14,32 @@ data class HubState(
     val lightsDark: Boolean? = null,
     val monitorOff: Boolean? = null,
     val stats: PcStats? = null,
+    /** PC까지의 응답 속도(ms). 모르면 null */
+    val latencyMs: Int? = null,
+    val gpu: GpuSample? = null,
+    val gpuMeasuring: Boolean = false,
+
+    // 모니터 아래에 뜨는 질문들 (Mac 앱과 같다)
+    /** true = "켤까요?", false = "끌까요?" */
+    val powerQuestion: Boolean? = null,
+    /** "켜고 바로 원격 접속할까요?" */
+    val wakeConnectQuestion: Boolean = false,
+    /** "PC 화면이 열려 있습니다. 잠글까요?" */
+    val screenWarning: Boolean = false,
+    /** 켜져 있는 ComfyBox 바로가기를 다시 눌렀을 때: "ComfyBox를 종료할까요?" */
+    val comfyQuitQuestion: Boolean = false,
+
+    /** 예약 절전 시각. 없으면 null */
+    val sleepAtMillis: Long? = null,
+
+    // ComfyBox (바로가기에 ComfyBox가 있을 때만 값이 온다)
+    val comfy: ComfyState? = null,
+    val comfyBox: ComfyBoxState? = null,
+    /** 지금 보내고 있는 ComfyBox 요청 (보내는 동안 버튼을 잠근다) */
+    val comfyBusy: String? = null,
+
+    val diagnosis: List<DiagnosisStep> = emptyList(),
+    val diagnosisRunning: Boolean = false,
     /** 이 폰의 SSH 공개 키 (PC와 공유기에 등록할 한 줄). 아직 없으면 null */
     val publicKey: String? = null,
     /** 폰의 Tailscale이 꺼져 있는 것으로 보이는지 */
@@ -31,14 +57,48 @@ data class LogEntry(val timeMillis: Long, val text: String, val isError: Boolean
 
 /** 화면에서 일어난 일을 동작(logic)에 전하는 통로 */
 interface HubActions {
+    // 전원
+    /** 모니터 그림을 눌렀을 때: 꺼져 있으면 "켤까요?", 켜져 있으면 "끌까요?"를 묻는다 */
+    fun askPower()
+    fun answerPower(yes: Boolean)
+    /** 꺼진 PC에서 원격 접속 타일을 눌렀을 때 뜨는 "켜고 바로 원격 접속할까요?"에 답한다 */
+    fun answerWakeConnect(yes: Boolean)
+    fun answerScreenWarning(lock: Boolean)
+    /** 오래 걸리는 작업 기다리기를 그만둔다 */
+    fun cancelBusy()
+    fun scheduleSleep(minutes: Int)
+    fun cancelSleep()
+
+    // 바로가기
+    fun launch(shortcut: Shortcut)
+    fun saveShortcut(shortcut: Shortcut)
+    fun deleteShortcut(shortcut: Shortcut)
+
+    // ComfyBox
+    fun answerComfyQuit(yes: Boolean)
+    fun comfy(request: ComfyRequest)
+    /** 워크플로우의 남은 횟수를 늘리거나 줄인다 (여러 번 눌러도 모아서 보낸다) */
+    fun adjustRuns(flow: ComfyFlow, by: Int)
+    fun setRuns(flow: ComfyFlow, to: Int)
+    /** 연속 생성: flow가 null이면 열린 워크플로우를 차례로 */
+    fun startPlan(flow: ComfyFlow?, minutes: Int)
+    /** 모두 끝나면: ""(그대로), "sleep", "shutdown" */
+    fun setWhenDone(mode: String)
+
+    // 패널의 도구
+    fun measureGpu()
+    fun runDiagnosis()
+    fun stopDiagnosis()
+    fun copyDiagnosis()
+    fun copyLog()
+    fun clearLog()
+
     fun powerOn()
     fun run(action: PcAction)
     fun setLights(dark: Boolean)
     fun lockPc()
     /** 폰의 Windows App(원격 데스크톱)을 연다 */
     fun openRemoteDesktop()
-    /** 폰에 설치된 UGREEN NAS 앱을 연다 (Mac에서는 웹 주소로 열던 바로가기) */
-    fun openNas()
     fun saveDevice(device: Device)
     /** PC 설정 스크립트(이 폰의 키 포함)를 클립보드에 복사한다 */
     fun copySetupScript()

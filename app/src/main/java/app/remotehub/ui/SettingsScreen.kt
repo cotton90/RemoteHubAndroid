@@ -18,11 +18,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -68,10 +66,10 @@ internal fun SettingsScreen(state: HubState, actions: HubActions, onBack: () -> 
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight()) {
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().fillMaxHeight()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "돌아가기") }
-                Text("설정", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text("설정", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 TextButton(onClick = save, enabled = canSave) { Text("저장") }
             }
             Column(
@@ -106,14 +104,14 @@ internal fun SettingsScreen(state: HubState, actions: HubActions, onBack: () -> 
                             style = MaterialTheme.typography.bodySmall, fontFamily = if (key != null) FontFamily.Monospace else FontFamily.Default,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    OutlinedButton(onClick = actions::copyPublicKey, enabled = key != null, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = actions::copyPublicKey, enabled = key != null, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Outlined.ContentCopy, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("공개 키 복사")
                     }
                     Text("아래 스크립트를 PC의 관리자 권한 PowerShell에 붙여 넣어 한 번 실행하세요. 이 폰의 키를 PC에 추가해요.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = actions::copySetupScript, enabled = key != null, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = actions::copySetupScript, enabled = key != null, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Outlined.ContentCopy, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("PC 설정 스크립트 복사")
@@ -127,13 +125,11 @@ internal fun SettingsScreen(state: HubState, actions: HubActions, onBack: () -> 
 /** 설명과 입력란을 묶어 설정의 목적이 먼저 보이게 합니다. */
 @Composable
 private fun SettingsSection(title: String, detail: String, content: @Composable () -> Unit) {
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             content()
         }
-    }
 }
 
 /** 작은 화면에서도 입력값 아래에 설명을 남기는 설정 입력란입니다. */

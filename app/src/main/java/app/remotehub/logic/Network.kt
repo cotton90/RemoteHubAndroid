@@ -19,6 +19,13 @@ object Network {
         runCatching { Socket().use { it.connect(InetSocketAddress(host, port), timeoutMillis) } }.isSuccess
     }
 
+    /** 연결하는 데 걸린 시간(ms). 연결되지 않으면 null */
+    suspend fun connectTime(host: String, port: Int, timeoutMillis: Int = 2500): Int? = withContext(Dispatchers.IO) {
+        val start = System.nanoTime()
+        runCatching { Socket().use { it.connect(InetSocketAddress(host, port), timeoutMillis) } }
+            .map { ((System.nanoTime() - start) / 1_000_000).toInt() }.getOrNull()
+    }
+
     /** VPN(Tailscale)이 켜져 있는지. Tailscale인지까지는 알 수 없어서 "VPN이 하나도 없으면 꺼짐"으로 본다. */
     fun vpnIsOn(context: Context): Boolean {
         val manager = context.getSystemService(ConnectivityManager::class.java)

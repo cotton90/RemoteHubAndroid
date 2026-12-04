@@ -6,7 +6,11 @@ package app.remotehub.logic
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.remotehub.model.ComfyBoxState
+import app.remotehub.model.ComfyFlow
+import app.remotehub.model.ComfyRequest
 import app.remotehub.model.Device
+import app.remotehub.model.Shortcut
 import app.remotehub.model.HubActions
 import app.remotehub.model.HubState
 import app.remotehub.model.LogEntry
@@ -44,6 +48,24 @@ class Hub(app: Application) : AndroidViewModel(app), HubActions {
     private var hintJob: Job? = null
     /** PC가 연달아 응답하지 않은 횟수. 세 번 쌓여야 꺼진 것으로 본다. */
     internal var misses = 0
+    internal var questionJob: Job? = null
+    internal var diagnosisJob: Job? = null
+    /** 이번에 켜진 뒤로 PC의 절전 예약을 확인했는지 */
+    internal var sleepChecked = false
+
+    // ComfyBox
+    internal var comfyJob: Job? = null
+    internal var comfyLink: Closeable? = null
+    /** 연결을 닫을 때마다 올린다. 닫은 연결에서 늦게 온 줄을 버리는 데 쓴다. */
+    internal var comfyGeneration = 0
+    /** ComfyBox가 마지막으로 알려 준 그대로의 상태 */
+    internal var comfyRaw: ComfyBoxState? = null
+    /** 워크플로우별로 아직 보내지 않은 − / + 누름과, 보내는 중인 목표 횟수 */
+    internal val comfyPending = mutableMapOf<String, Int>()
+    internal val comfyInFlight = mutableMapOf<String, Int>()
+    internal var adjustSeq = 0
+    internal var adjustFlushing = false
+    internal var comfySeenFinished: Long? = null
 
     init {
         viewModelScope.launch { set { copy(publicKey = key.publicLine) } }
@@ -68,12 +90,38 @@ class Hub(app: Application) : AndroidViewModel(app), HubActions {
 
     // MARK: 화면이 부탁하는 일 (HubActions)
 
+    override fun askPower() = startAskPower()
+    override fun answerPower(yes: Boolean) = startAnswerPower(yes)
+    override fun answerWakeConnect(yes: Boolean) = startAnswerWakeConnect(yes)
+    override fun answerScreenWarning(lock: Boolean) = startAnswerScreenWarning(lock)
+    override fun cancelBusy() = stopWaiting()
+    override fun scheduleSleep(minutes: Int) = startScheduleSleep(minutes)
+    override fun cancelSleep() = startCancelSleep()
+
+    override fun launch(shortcut: Shortcut) = startLaunch(shortcut)
+    override fun saveShortcut(shortcut: Shortcut) = startSaveShortcut(shortcut)
+    override fun deleteShortcut(shortcut: Shortcut) = startDeleteShortcut(shortcut)
+
+    override fun answerComfyQuit(yes: Boolean) = startAnswerComfyQuit(yes)
+    override fun comfy(request: ComfyRequest) = startComfy(request)
+    override fun adjustRuns(flow: ComfyFlow, by: Int) = startAdjustRuns(flow, by)
+    override fun setRuns(flow: ComfyFlow, to: Int) = startSetRuns(flow, to)
+    override fun startPlan(flow: ComfyFlow?, minutes: Int) = startComfyPlan(flow, minutes)
+    override fun setWhenDone(mode: String) = startWhenDone(mode)
+
+    override fun measureGpu() = startMeasureGpu()
+    override fun runDiagnosis() = startDiagnosis()
+    override fun stopDiagnosis() = stopDiagnosisNow()
+    override fun copyDiagnosis() = copy("연결 확인", diagnosisText(), "연결 확인 결과를 복사했습니다")
+    override fun copyLog() = copy("활동 기록", logText(), "활동 기록을 복사했습니다")
+    override fun clearLog() = set { copy(log = emptyList()) }
+
     override fun powerOn() = startPowerOn()
     override fun run(action: PcAction) = startAction(action)
     override fun setLights(dark: Boolean) = startLights(dark)
     override fun lockPc() = startLockPc()
-    override fun openRemoteDesktop() = launchRemoteDesktop()
-    override fun openNas() = launchNas()
+    /** 켜져 있으면 Windows App을 열고, 꺼져 있으면 켜고 접속할지 먼저 묻는다. */
+    override fun openRemoteDesktop() = if (online || Network.formatMac(device.mac) == null) launchRemoteDesktop() else askWakeConnect()
     override fun copySetupScript() = copy("PC 설정 스크립트", PcCommands.registerKey(key.publicLine), "스크립트를 복사했습니다. PC의 관리자 PowerShell에 붙여 넣으세요.")
     override fun copyPublicKey() = copy("SSH 공개 키", key.publicLine, "이 폰의 키를 복사했습니다")
     override fun dismissError() = set { copy(error = null) }
@@ -95,6 +143,11 @@ class Hub(app: Application) : AndroidViewModel(app), HubActions {
     override fun setStatsOpen(open: Boolean) {
         statsOpen = open
         syncStreams()
+    }
+
+    private fun logText(): String {
+        val clock = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.KOREA)
+        return state.value.log.joinToString("\n") { clock.format(java.util.Date(it.timeMillis)) + (if (it.isError) " [오류] " else " ") + it.text }
     }
 
     override fun onCleared() = stopStreams()

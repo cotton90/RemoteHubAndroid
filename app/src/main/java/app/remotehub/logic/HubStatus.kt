@@ -23,7 +23,8 @@ internal fun Hub.startRefreshing() {
 private suspend fun Hub.refresh() {
     val d = device
     if (d.host.isBlank()) return
-    val up = Network.canConnect(d.host, d.port)
+    val time = Network.connectTime(d.host, d.port)
+    val up = time != null
     // 켜져 있던 PC가 한두 번 응답하지 않은 것은 (신호가 잠깐 끊긴 것일 수 있으므로) 꺼진 것으로 치지 않는다.
     misses = if (up) 0 else misses + 1
     val isOnline = up || (online && misses < 3)
@@ -34,9 +35,16 @@ private suspend fun Hub.refresh() {
              screenLocked = if (isOnline) screenLocked else null,
              lightsDark = if (isOnline) lightsDark else null,
              monitorOff = if (isOnline) monitorOff else null,
-             stats = if (isOnline) stats else null)
+             stats = if (isOnline) stats else null,
+             gpu = if (isOnline) gpu else null,
+             screenWarning = isOnline && screenWarning,
+             latencyMs = if (up) time else if (isOnline) latencyMs else null)
     }
     syncStreams()
+    syncComfy()
+    // 절전 예약은 켜진 것을 알게 될 때마다 한 번 PC에 물어 맞춘다 (Mac에서 예약한 것도 보이게).
+    if (!isOnline) sleepChecked = false
+    else if (!sleepChecked && visible) reconcileSleep()
 }
 
 /** 열려 있어야 할 연결은 열고, 필요 없는 연결은 닫는다. */
@@ -52,7 +60,8 @@ internal fun Hub.syncStreams() {
                 val parts = line.trim().split("|")
                 val value = parts.getOrNull(1)?.toIntOrNull() ?: return@stream
                 when (parts[0]) {
-                    "SCREEN" -> set { copy(screenLocked = value == 1) }
+                    // 잠겨 있다가(또는 모르다가) 열린 것을 알게 된 순간 한 번 "잠글까요?"를 묻는다.
+                    "SCREEN" -> set { copy(screenLocked = value == 1, screenWarning = value == 0 && (screenWarning || screenLocked != false)) }
                     "LIGHTS" -> set { copy(lightsDark = value == 1) }
                     "DISPLAY" -> set { copy(monitorOff = value == 0) }
                 }
@@ -90,4 +99,5 @@ internal fun Hub.stopStreams() {
     statusJob?.cancel(); statusJob = null
     statusLink?.close(); statusLink = null
     stopStats()
+    stopComfy()
 }

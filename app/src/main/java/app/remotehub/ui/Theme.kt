@@ -1,4 +1,4 @@
-// Mac 앱의 청록색을 바탕으로, 밝은 화면과 어두운 화면의 색을 한곳에 둡니다.
+// Mac 창의 바탕과 타일 색을 함께 두어 폰에서도 같은 인상을 유지합니다.
 package app.remotehub.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -12,46 +12,59 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF006D77),
+    primary = Color(0xFF007AFF),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFC3F0F3),
-    onPrimaryContainer = Color(0xFF00363B),
-    secondary = Color(0xFF56636B),
-    secondaryContainer = Color(0xFFDFE7EB),
-    onSecondaryContainer = Color(0xFF27343C),
+    primaryContainer = Color(0xFFE8F1FF),
+    onPrimaryContainer = Color(0xFF0059BA),
+    secondary = Color(0xFF6E6E73),
+    secondaryContainer = Color(0xFFF2F2F4),
+    onSecondaryContainer = Color(0xFF29292D),
     tertiary = Color(0xFF825500),
     tertiaryContainer = Color(0xFFFFE3A2),
     onTertiaryContainer = Color(0xFF442C00),
-    background = Color(0xFFF3F6F7),
-    onBackground = Color(0xFF17272E),
+    background = Color.White,
+    onBackground = Color(0xFF242426),
     surface = Color.White,
-    onSurface = Color(0xFF17272E),
-    surfaceVariant = Color(0xFFE7EEF1),
-    onSurfaceVariant = Color(0xFF52646D),
-    outline = Color(0xFF74868B),
-    outlineVariant = Color(0xFFD8E1E4),
+    onSurface = Color(0xFF242426),
+    surfaceVariant = Color(0xFFF2F2F4),
+    onSurfaceVariant = Color(0xFF77777C),
+    outline = Color(0xFFB0B0B5),
+    outlineVariant = Color(0xFFE4E4E8),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF7EDAE0),
-    onPrimary = Color(0xFF00363B),
-    primaryContainer = Color(0xFF005159),
-    onPrimaryContainer = Color(0xFFA4F1F5),
-    secondary = Color(0xFFC0CBD1),
-    secondaryContainer = Color(0xFF334148),
-    onSecondaryContainer = Color(0xFFE2EAF0),
+    primary = Color(0xFF409CFF),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF192D47),
+    onPrimaryContainer = Color(0xFFABD2FF),
+    secondary = Color(0xFFAAAAAF),
+    secondaryContainer = Color(0xFF29292D),
+    onSecondaryContainer = Color(0xFFE4E4E8),
     tertiary = Color(0xFFF6C657),
     tertiaryContainer = Color(0xFF574100),
     onTertiaryContainer = Color(0xFFFFE3A2),
-    background = Color(0xFF0F1519),
-    onBackground = Color(0xFFE1EAEE),
-    surface = Color(0xFF192126),
-    onSurface = Color(0xFFE1EAEE),
-    surfaceVariant = Color(0xFF28343B),
-    onSurfaceVariant = Color(0xFFB8C6CC),
-    outline = Color(0xFF82949B),
-    outlineVariant = Color(0xFF35454D),
+    background = Color(0xFF18181B),
+    onBackground = Color(0xFFF2F2F5),
+    surface = Color(0xFF18181B),
+    onSurface = Color(0xFFF2F2F5),
+    surfaceVariant = Color(0xFF252529),
+    onSurfaceVariant = Color(0xFFA0A0A6),
+    outline = Color(0xFF66666B),
+    outlineVariant = Color(0xFF38383D),
 )
+
+/** Mac의 명령별 색을 테마와 관계없이 유지합니다. */
+internal object TileColors {
+    val Remote = Color(0xFF007AFF)
+    val Nas = Color(0xFF2AC84D)
+    val Monitor = Color(0.36f, 0.40f, 0.52f)
+    val LightsOn = Color(0.93f, 0.66f, 0.14f)
+    val LightsOff = Color(0.30f, 0.33f, 0.42f)
+    val Lock = Color(0.85f, 0.62f, 0.18f)
+    val Sleep = Color(0xFF6355F5)
+    val Restart = Color(0xFFFF9022)
+    val Shutdown = Color(0.90f, 0.26f, 0.24f)
+}
 
 /** 시스템의 밝기 설정을 따라 모든 화면에 같은 색과 모서리를 씁니다. */
 @Composable
@@ -59,9 +72,9 @@ fun RemoteHubTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
         shapes = Shapes(
-            small = RoundedCornerShape(12.dp),
-            medium = RoundedCornerShape(18.dp),
-            large = RoundedCornerShape(26.dp),
+            small = RoundedCornerShape(8.dp),
+            medium = RoundedCornerShape(16.dp),
+            large = RoundedCornerShape(18.dp),
         ),
         content = content,
     )

@@ -4,18 +4,12 @@ package app.remotehub.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -27,7 +21,6 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
@@ -40,8 +33,9 @@ import kotlinx.coroutines.withContext
 internal fun HoldActionTile(
     title: String,
     enabled: Boolean,
-    accent: Color,
+    tint: Color,
     modifier: Modifier = Modifier,
+    large: Boolean = false,
     onShortPress: () -> Unit,
     onHeld: () -> Unit,
     icon: @Composable () -> Unit,
@@ -91,17 +85,5 @@ internal fun HoldActionTile(
                 }
             })
         }
-    Surface(
-        modifier = modifier.then(gesture),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-    ) {
-        Box {
-            Box(Modifier.matchParentSize().drawBehind {
-                drawRect(accent.copy(alpha = 0.22f), size = Size(size.width * progress.value, size.height))
-            })
-            ActionTileContent(title, "1초간 길게", enabled, accent, icon)
-        }
-    }
+    TileFace(title, enabled, tint, modifier.then(gesture), large = large, fill = { progress.value }, icon = icon)
 }

@@ -1,125 +1,89 @@
-// CPU·RAM 사용량과 최근 기록은 필요할 때만 펼쳐 봅니다.
+// Mac의 옆 패널처럼 PC 수치와 필요할 때 여는 진단·기록 도구를 모읍니다.
 package app.remotehub.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.remotehub.model.HubActions
 import app.remotehub.model.HubState
-import app.remotehub.model.LogEntry
 import app.remotehub.model.Reach
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
-/** 상태 패널의 열린 모습만 그리고, 조회 여부는 상위 화면에 맡깁니다. */
+/** CPU·램은 열린 동안만 받고 GPU는 버튼을 눌렀을 때만 측정합니다. */
 @Composable
-internal fun StatusSection(state: HubState, expanded: Boolean, onToggle: () -> Unit) {
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().animateContentSize()) {
-            Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Button,
-                    onClickLabel = if (expanded) "PC 상태 접기" else "PC 상태 펼치기", onClick = onToggle)
-                    .semantics { stateDescription = if (expanded) "펼쳐짐" else "접힘" }.padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Outlined.Insights, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("PC 상태와 기록", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("CPU · RAM · 최근 동작", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+internal fun StatusSection(state: HubState, actions: HubActions, modifier: Modifier = Modifier, showTitle: Boolean = true) {
+    var diagnosisOpen by rememberSaveable { mutableStateOf(false) }
+    var logOpen by rememberSaveable { mutableStateOf(false) }
+    val online = state.reach == Reach.Online
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (showTitle) Text("PC 상태", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("연결", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (online) state.latencyMs?.let { "${it}ms" } ?: "–" else "오프라인", fontSize = 12.sp)
+        }
+        val stats = state.stats
+        when {
+            !online -> Text("PC가 꺼져 있거나 연결할 수 없습니다. 아래 연결 진단으로 확인할 수 있습니다.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            stats == null -> Text("불러오는 중…", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> {
+                UsageMeter("CPU", stats.cpuPercent, null, 60, 85)
+                if (stats.ramTotalMb > 0) UsageMeter("램", stats.ramPercent,
+                    String.format(Locale.KOREA, "%.1f / %.1f GB", stats.ramUsedMb / 1024.0, stats.ramTotalMb / 1024.0), 75, 90)
             }
-            AnimatedVisibility(expanded) {
-                Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    when {
-                        state.reach != Reach.Online -> Text("PC에 연결되면 사용량을 볼 수 있어요.",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        state.stats == null -> Text("사용량을 가져오고 있어요…", style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else -> {
-                            val stats = state.stats
-                            UsageMeter("CPU", stats.cpuPercent.coerceIn(0, 100), "${stats.cpuPercent.coerceIn(0, 100)}%")
-                            if (stats.ramTotalMb > 0) {
-                                UsageMeter("RAM", stats.ramPercent.coerceIn(0, 100),
-                                    String.format(Locale.KOREA, "%.1f / %.1f GB", stats.ramUsedMb / 1024.0, stats.ramTotalMb / 1024.0))
-                            } else {
-                                Text("RAM 정보를 기다리고 있어요.", style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
+        }
+        if (online) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("그래픽카드", Modifier.weight(1f), fontSize = 12.sp)
+                    TextButton(onClick = actions::measureGpu, enabled = !state.gpuMeasuring && state.busy == null) {
+                        Text(if (state.gpuMeasuring) "측정 중…" else "측정", fontSize = 11.sp)
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    RecentLog(state.log)
                 }
+                val gpu = state.gpu
+                if (gpu != null) {
+                    Text(listOfNotNull("${gpu.usage}%", "${gpu.temperature}°C", gpu.fan?.let { "팬 ${it}%" },
+                        gpu.watts?.let { String.format(Locale.KOREA, "%.0f W", it) }).joinToString(" · "),
+                        fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(clockTime(gpu.atMillis) + "에 측정", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else Text("누를 때만 측정합니다. 측정하면 팬이 잠깐 돌 수 있습니다.",
+                    fontSize = 11.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.5.dp)
+        QuietButton("연결 진단", { diagnosisOpen = true }, Modifier.fillMaxWidth())
+        QuietButton("최근 기록", { logOpen = true }, Modifier.fillMaxWidth())
     }
+    if (diagnosisOpen) DiagnosisView(state, actions, onDismiss = { diagnosisOpen = false })
+    if (logOpen) ActivityLogView(state.log, actions, onDismiss = { logOpen = false })
 }
 
-/** 숫자를 보지 않아도 대략적인 사용량을 읽을 수 있는 막대입니다. */
+/** Mac처럼 사용량이 높아지면 막대 색을 바꿉니다. */
 @Composable
-private fun UsageMeter(title: String, percent: Int, detail: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            Text(detail, style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun UsageMeter(title: String, percent: Int, detail: String?, warn: Int, hot: Int) {
+    val color = if (percent >= hot) TileColors.Shutdown else if (percent >= warn) TileColors.Restart else Color(0xFF35B75C)
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(title, fontSize = 12.sp)
+            Text("${percent.coerceIn(0, 100)}%", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
-        LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.surfaceVariant)
-    }
-}
-
-/** 최신 항목을 위에 놓고, 오류는 색뿐 아니라 글자로도 구분합니다. */
-@Composable
-private fun RecentLog(entries: List<LogEntry>) {
-    val latest = remember(entries) { entries.sortedByDescending { it.timeMillis }.take(12) }
-    val timeFormat = remember { SimpleDateFormat("MM.dd HH:mm", Locale.KOREA) }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("최근 기록", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        if (latest.isEmpty()) {
-            Text("아직 기록이 없어요.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            latest.forEach { entry ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                    Text(timeFormat.format(Date(entry.timeMillis)), modifier = Modifier.width(78.dp),
-                        style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(if (entry.isError) "오류 · ${entry.text}" else entry.text, modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (entry.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
+        ProgressMeter(percent.coerceIn(0, 100) / 100f, color)
+        if (detail != null) Text(detail, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

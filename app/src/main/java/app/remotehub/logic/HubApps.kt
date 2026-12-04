@@ -18,6 +18,9 @@ internal fun Hub.launchRemoteDesktop() {
     }
 }
 
+internal fun Hub.remoteDesktopInstalled(): Boolean =
+    remoteDesktopApps.any { context.packageManager.getLaunchIntentForPackage(it) != null }
+
 internal fun Hub.launchNas() {
     if (!openFirstInstalled(nasApps)) {
         show("UGREEN NAS 앱을 찾지 못했습니다. 설치되어 있는지 확인해 주세요.", error = true)

@@ -36,6 +36,21 @@ object PcCommands {
         Write-Host '이 폰의 키를 등록했습니다.'
         """.trimIndent()
 
+    /** ComfyBox 상태를 계속 보내 주는 스크립트. exePath: PC에 있는 ComfyBox.exe의 경로 */
+    fun comfyWatch(context: Context, exePath: String): String =
+        asset(context, "comfy").replace("__COMFYBOX_EXE__", quoted(exePath))
+
+    /** ComfyBox에 요청 하나를 보내는 스크립트. flow: 대상 워크플로우의 id (필요할 때만) */
+    fun comfyRequest(context: Context, action: String, count: Int, exePath: String, flow: String): String =
+        asset(context, "comfy-do")
+            .replace("__ACTION__", action)
+            .replace("__FLOW__", Base64.encodeToString(flow.toByteArray(), Base64.NO_WRAP))
+            .replace("__COUNT__", count.toString())
+            .replace("__COMFYBOX_EXE__", quoted(exePath))
+
+    /** PowerShell의 작은따옴표 문자열 안에 넣을 수 있게 한다. */
+    private fun quoted(text: String): String = text.replace("'", "''")
+
     /** 앱에 넣어 둔 PC용 스크립트 (assets/pc) */
     fun asset(context: Context, name: String): String =
         context.assets.open("pc/$name.ps1").bufferedReader().use { it.readText() }

@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 
 /** 켜기 신호를 보내고, 켜질 때까지 기다린다. 켜지면 PC 모니터와 본체 불빛을 끈다. */
-internal fun Hub.startPowerOn() {
+internal fun Hub.startPowerOn(thenConnect: Boolean = false) {
     val d = device
     if (state.value.busy != null) return
     val mac = Network.formatMac(d.mac) ?: return show("MAC 주소가 없어서 켤 수 없습니다. 설정에서 입력해 주세요.", error = true)
@@ -24,7 +24,7 @@ internal fun Hub.startPowerOn() {
                 if (Network.canConnect(d.host, d.port)) {
                     misses = 0
                     set { copy(reach = Reach.Online, busy = null) }
-                    show("${d.title}이(가) 켜졌습니다")
+                    if (thenConnect) launchRemoteDesktop() else show("${d.title}이(가) 켜졌습니다")
                     // 원격 센터로 켠 PC는 모니터와 본체 불빛을 꺼 둔다.
                     launch { afterPowerOn() }
                     return@launch
@@ -46,6 +46,12 @@ internal fun Hub.startPowerOn() {
             set { copy(busy = null) }
         }
     }
+}
+
+/** 오래 걸리는 전원 작업(켜지기·꺼지기) 기다리기를 그만둔다. PC에 이미 보낸 명령은 되돌리지 않는다. */
+internal fun Hub.stopWaiting() {
+    powerJob?.cancel(); powerJob = null
+    set { copy(busy = null) }
 }
 
 /** 켜기 신호를 보낸다. 실패하면 이유를 돌려준다. */

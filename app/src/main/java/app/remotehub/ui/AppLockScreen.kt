@@ -38,7 +38,7 @@ internal fun AppLockScreen(onUnlock: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Text("RemoteHub", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            Text("원격 센터", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
             Text("내 PC에 연결하기 전에\n잠금을 풀어 주세요.", style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Surface(onClick = onUnlock,
