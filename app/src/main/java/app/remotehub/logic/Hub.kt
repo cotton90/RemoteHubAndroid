@@ -1,0 +1,101 @@
+// 앱의 중심: 화면이 보여 주는 상태를 갖고 있고, 화면이 부탁한 일을 한다.
+// 기능별 동작은 같은 폴더의 Hub….kt 파일들에 나뉘어 있다.
+
+package app.remotehub.logic
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.remotehub.model.Device
+import app.remotehub.model.HubActions
+import app.remotehub.model.HubState
+import app.remotehub.model.LogEntry
+import app.remotehub.model.PcAction
+import app.remotehub.model.Reach
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import java.io.Closeable
+
+class Hub(app: Application) : AndroidViewModel(app), HubActions {
+    internal val context = app
+    internal val settings = Settings(app)
+    internal val key = SshKey(app)
+    internal val ssh = Ssh(app, key)
+
+    private val mutable = MutableStateFlow(HubState(device = settings.device, locked = AppLock.needed(app)))
+    val state: StateFlow<HubState> = mutable
+
+    /** PC에 보내는 명령을 한 줄로 세운다. 겹쳐 보내면 PC의 예약 작업이 서로 덮어쓴다. */
+    internal val pcQueue = Mutex()
+    /** 오래 걸리는 전원 작업 (켜지기·꺼지기를 기다리는 중) */
+    internal var powerJob: Job? = null
+    internal var refreshJob: Job? = null
+    internal var statusJob: Job? = null
+    internal var statsJob: Job? = null
+    internal var statusLink: Closeable? = null
+    internal var statsLink: Closeable? = null
+    internal var visible = false
+    internal var statsOpen = false
+    private var hintJob: Job? = null
+    /** PC가 연달아 응답하지 않은 횟수. 세 번 쌓여야 꺼진 것으로 본다. */
+    internal var misses = 0
+
+    init {
+        viewModelScope.launch { set { copy(publicKey = key.publicLine) } }
+    }
+
+    internal val device: Device get() = state.value.device
+    internal val online: Boolean get() = state.value.reach == Reach.Online
+
+    internal fun set(change: HubState.() -> HubState) = mutable.update(change)
+
+    /** 안내는 잠깐, 오류는 닫을 때까지 보여 준다. 둘 다 기록에 남는다. */
+    internal fun show(message: String, error: Boolean = false) {
+        val entry = LogEntry(System.currentTimeMillis(), message, error)
+        set { copy(log = (listOf(entry) + log).take(100), hint = if (error) hint else message, error = if (error) message else this.error) }
+        if (error) return
+        hintJob?.cancel()
+        hintJob = viewModelScope.launch {
+            delay(3000)
+            set { copy(hint = null) }
+        }
+    }
+
+    // MARK: 화면이 부탁하는 일 (HubActions)
+
+    override fun powerOn() = startPowerOn()
+    override fun run(action: PcAction) = startAction(action)
+    override fun setLights(dark: Boolean) = startLights(dark)
+    override fun lockPc() = startLockPc()
+    override fun openRemoteDesktop() = launchRemoteDesktop()
+    override fun openNas() = launchNas()
+    override fun copySetupScript() = copy("PC 설정 스크립트", PcCommands.registerKey(key.publicLine), "스크립트를 복사했습니다. PC의 관리자 PowerShell에 붙여 넣으세요.")
+    override fun copyPublicKey() = copy("SSH 공개 키", key.publicLine, "이 폰의 키를 복사했습니다")
+    override fun dismissError() = set { copy(error = null) }
+    override fun unlock() = AppLock.ask(this)
+
+    override fun saveDevice(device: Device) {
+        settings.device = device
+        set { copy(device = device, reach = Reach.Unknown) }
+        misses = 0
+        stopStreams()
+        show("설정을 저장했습니다")
+    }
+
+    override fun setVisible(visible: Boolean) {
+        this.visible = visible
+        if (visible) startRefreshing() else { refreshJob?.cancel(); stopStreams() }
+    }
+
+    override fun setStatsOpen(open: Boolean) {
+        statsOpen = open
+        syncStreams()
+    }
+
+    override fun onCleared() = stopStreams()
+}
