@@ -35,9 +35,9 @@ internal fun DiagnosisView(state: HubState, actions: HubActions, onDismiss: () -
     }
     PanelSheet("연결 문제 확인", onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("PC를 깨우거나 설정을 바꾸지 않습니다.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("PC를 깨우거나 설정을 바꾸지 않습니다.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            if (state.diagnosis.isEmpty()) Text(if (state.diagnosisRunning) "확인하는 중…" else "아직 확인한 항목이 없습니다.", fontSize = 12.sp)
+            if (state.diagnosis.isEmpty()) Text(if (state.diagnosisRunning) "확인하는 중…" else "아직 확인한 항목이 없습니다.", fontSize = 14.sp)
             state.diagnosis.forEach { step ->
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     when (step.state) {
@@ -47,9 +47,9 @@ internal fun DiagnosisView(state: HubState, actions: HubActions, onDismiss: () -
                         DiagnosisStep.State.Failed -> Icon(Icons.Filled.Cancel, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(step.title, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        Text(step.detail, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        step.fix?.let { Text(it, fontSize = 11.sp,
+                        Text(step.title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(step.detail, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        step.fix?.let { Text(it, fontSize = 13.sp,
                             color = if (step.state == DiagnosisStep.State.Failed) MaterialTheme.colorScheme.error else TileColors.Restart) }
                     }
                 }

@@ -1,15 +1,20 @@
 // Mac 창의 바탕과 타일 색을 함께 두어 폰에서도 같은 인상을 유지합니다.
 package app.remotehub.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import android.app.Activity
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFF007AFF),
@@ -66,11 +71,35 @@ internal object TileColors {
     val Shutdown = Color(0.90f, 0.26f, 0.24f)
 }
 
-/** 시스템의 밝기 설정을 따라 모든 화면에 같은 색과 모서리를 씁니다. */
+private val PhoneTypography = Typography().let { base ->
+    base.copy(
+        titleLarge = base.titleLarge.copy(fontSize = 24.sp, lineHeight = 30.sp),
+        titleMedium = base.titleMedium.copy(fontSize = 18.sp, lineHeight = 25.sp),
+        bodyLarge = base.bodyLarge.copy(fontSize = 18.sp, lineHeight = 26.sp),
+        bodyMedium = base.bodyMedium.copy(fontSize = 16.sp, lineHeight = 23.sp),
+        bodySmall = base.bodySmall.copy(fontSize = 14.sp, lineHeight = 20.sp),
+        labelLarge = base.labelLarge.copy(fontSize = 16.sp, lineHeight = 22.sp),
+        labelMedium = base.labelMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+        labelSmall = base.labelSmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+    )
+}
+
+/** Mac 앱처럼 PC가 켜져 있으면 밝게, 꺼져 있으면 어둡게 그립니다. 상태 표시줄의 글자색도 맞춥니다. */
 @Composable
-fun RemoteHubTheme(content: @Composable () -> Unit) {
+fun RemoteHubTheme(light: Boolean, content: @Composable () -> Unit) {
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as Activity).window
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = light
+                isAppearanceLightNavigationBars = light
+            }
+        }
+    }
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        colorScheme = if (light) LightColors else DarkColors,
+        typography = PhoneTypography,
         shapes = Shapes(
             small = RoundedCornerShape(8.dp),
             medium = RoundedCornerShape(16.dp),

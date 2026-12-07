@@ -38,8 +38,8 @@ internal fun ComfyFlowRow(flow: ComfyFlow, percent: Int, enabled: Boolean, actio
     }.joinToString(" · ").ifEmpty { "아직 만든 적 없음" }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(flow.name, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(detail, fontSize = 9.sp, lineHeight = 12.sp,
+            Text(flow.name, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, fontSize = 11.sp, lineHeight = 15.sp,
                 color = if (flow.running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         QuietButton("−", { actions.adjustRuns(flow, -1) }, Modifier.width(32.dp), enabled = enabled && flow.shownRuns > 0)

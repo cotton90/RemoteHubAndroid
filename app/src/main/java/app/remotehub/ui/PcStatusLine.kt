@@ -2,6 +2,16 @@
 package app.remotehub.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,67 +47,92 @@ import app.remotehub.model.HubActions
 import app.remotehub.model.HubState
 import app.remotehub.model.Reach
 
-/** 기다리는 일과 확인 질문을 같은 자리에 놓아 다음 행동을 분명하게 합니다. */
+/** Mac의 안내 줄과 같다: 높이가 늘 같아서 글이 떠도 아래 타일이 움직이지 않고, 글이 있을 때만 옅은 알약 바탕이 생깁니다. */
 @Composable
 internal fun PcStatusLine(state: HubState, localHint: String?, actions: HubActions, onSettings: () -> Unit) {
-    if (state.busy != null) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                CircularProgressIndicator(Modifier.size(14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, strokeWidth = 1.5.dp)
-                Text(state.busy, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
-            }
-            QuietButton("기다리기 중단", actions::cancelBusy)
-        }
-        return
-    }
-    when {
-        state.powerQuestion != null -> { QuestionPrompt(if (state.powerQuestion) "PC를 켤까요?" else "PC를 끌까요?", actions::answerPower); return }
-        state.screenWarning && state.reach == Reach.Online -> { QuestionPrompt("PC 화면이 열려 있습니다. 지금 잠글까요?", actions::answerScreenWarning); return }
-        state.wakeConnectQuestion -> { QuestionPrompt("PC가 꺼져 있습니다. 켜고 바로 원격 접속할까요?", actions::answerWakeConnect); return }
-        state.comfyQuitQuestion -> {
+    val online = state.reach == Reach.Online
+    val busy = state.busy ?: state.nasBusy
+    val red = TileColors.Shutdown
+    val orange = TileColors.Restart
+    val blue = TileColors.Remote
+    val message = busy ?: state.error ?: localHint ?: state.hint
+    // 무엇을 보여 줄지 Mac과 같은 순서로 고른다.
+    val content: (@Composable () -> Unit)? = when {
+        state.powerQuestion != null && state.busy == null ->
+            { { Question(if (state.powerQuestion) "PC를 켤까요?" else "PC를 끌까요?", if (state.powerQuestion) blue else red, actions::answerPower) } }
+        state.screenWarning && online && state.busy == null ->
+            { { Question("PC 화면이 열려 있습니다. 지금 잠글까요?", orange, actions::answerScreenWarning) } }
+        state.wakeConnectQuestion && !online && state.busy == null ->
+            { { Question("PC가 꺼져 있습니다. 켜고 바로 원격 접속할까요?", blue, actions::answerWakeConnect) } }
+        state.comfyQuitQuestion && state.busy == null -> {
             val question = when {
                 state.comfy?.isGenerating == true || state.comfyBox?.hasWork == true -> "생성 중인 작업이 있어요. 전체 중단하고 ComfyUI까지 끄고 종료할까요?"
                 state.comfy?.serverUp == true || (state.comfyBox?.comfyUI ?: "idle") != "idle" -> "ComfyUI까지 끄고 ComfyBox를 종료할까요?"
                 else -> "ComfyBox를 종료할까요?"
             }
-            QuestionPrompt(question, actions::answerComfyQuit)
-            return
+            { Question(question, red, actions::answerComfyQuit) }
         }
+        state.nasQuestion -> { { Question("NAS를 켤까요?", blue, actions::answerNasWake) } }
+        message != null -> { { Notice(message, spinning = busy != null, error = busy == null && state.error != null, onDismiss = actions::dismissError) } }
+        state.tailscaleOff -> { { Notice("이 폰의 Tailscale을 켜 주세요.", spinning = false, error = false, onDismiss = {}) } }
+        !state.device.isConfigured -> { { MessageButton("설정에서 PC 등록하기", blue, onSettings) } }
+        else -> null
     }
-    val message = state.error ?: localHint ?: state.hint ?: if (state.tailscaleOff) "이 폰의 Tailscale을 켜 주세요." else null
-    Box(Modifier.fillMaxWidth().heightIn(min = 42.dp), contentAlignment = Alignment.Center) {
-        if (message != null) {
-            Row(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)) {
-                Text(message, Modifier.weight(1f, fill = false), fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
-                    color = if (state.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                if (state.error != null) {
-                    IconButton(onClick = actions::dismissError) {
-                        Icon(Icons.Outlined.Close, contentDescription = "오류 안내 닫기", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        } else if (!state.device.isConfigured) {
-            TextButton(onClick = onSettings) { Text("설정에서 PC 등록하기", fontSize = 12.sp) }
-        } else {
-            val online = state.reach == Reach.Online
+    val shape = RoundedCornerShape(50)
+    val ink = MaterialTheme.colorScheme.onSurface
+    // 줄의 높이는 물결의 높이로 고정한다.
+    Box(Modifier.fillMaxWidth().height(mac(Mac.Wave)), contentAlignment = Alignment.Center) {
+        if (content == null) {
             Image(painterResource(R.drawable.deco_wave),
                 contentDescription = when (state.reach) { Reach.Online -> "PC 켜져 있음"; Reach.Offline -> "PC 꺼져 있거나 연결되지 않음"; Reach.Unknown -> "PC 상태 확인 중" },
-                modifier = Modifier.fillMaxWidth().height(40.dp).alpha(if (online) 1f else 0.4f),
+                modifier = Modifier.fillMaxWidth().height(mac(Mac.Wave)).alpha(if (online) 1f else 0.4f),
                 colorFilter = if (online) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }))
+        } else {
+            Box(Modifier.fillMaxWidth().height(mac(34f)).clip(shape).background(ink.copy(alpha = 0.045f))
+                .border(0.5.dp, ink.copy(alpha = 0.07f), shape).padding(horizontal = mac(12f))
+                .semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.Center) { content() }
         }
     }
 }
 
-/** 예와 아니요는 화면 상태를 직접 바꾸지 않고 질문을 만든 동작에 답합니다. */
+/** 질문 한 줄: 글 옆에 색이 있는 "예"와 색 없는 "아니요" */
 @Composable
-private fun QuestionPrompt(question: String, answer: (Boolean) -> Unit) {
-    Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(question, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuietButton("예", { answer(true) }, Modifier.width(64.dp), tint = MaterialTheme.colorScheme.primary)
-            QuietButton("아니요", { answer(false) }, Modifier.width(64.dp))
-        }
+private fun Question(question: String, tint: Color, answer: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(mac(8f))) {
+        LineText(question, Modifier.weight(1f, fill = false), FontWeight.Medium)
+        MessageButton("예", tint) { answer(true) }
+        MessageButton("아니요", null) { answer(false) }
+    }
+}
+
+/** 안내 한 줄: 진행 중이면 앞에 도는 표시, 오류면 빨간 글과 닫기 */
+@Composable
+private fun Notice(message: String, spinning: Boolean, error: Boolean, onDismiss: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(mac(7f))) {
+        if (spinning) CircularProgressIndicator(Modifier.size(mac(12f)), color = MaterialTheme.colorScheme.onSurfaceVariant, strokeWidth = 1.5.dp)
+        LineText(message, Modifier.weight(1f, fill = false), if (spinning) FontWeight.Medium else FontWeight.Normal,
+            if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+        if (error) Icon(Icons.Outlined.Close, contentDescription = "오류 안내 닫기",
+            Modifier.size(mac(22f)).clip(RoundedCornerShape(50)).clickable(onClick = onDismiss).padding(mac(4f)),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** 긴 글은 두 줄까지, 글씨를 줄여 알약 안에 담습니다. */
+@Composable
+private fun LineText(text: String, modifier: Modifier, weight: FontWeight, color: Color = MaterialTheme.colorScheme.onSurface) {
+    val size = if (text.length > 22) 10f else 12.5f
+    Text(text, modifier, color = color, fontSize = (size * LocalMacScale.current).sp, lineHeight = (size * 1.2f * LocalMacScale.current).sp,
+        fontWeight = weight, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+/** Mac의 작은 단추: 색을 주면 채운 단추, 없으면 옅은 회색 단추 */
+@Composable
+private fun MessageButton(text: String, tint: Color?, onClick: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Box(Modifier.height(mac(22f)).clip(RoundedCornerShape(mac(6f))).background(tint ?: ink.copy(alpha = 0.10f))
+        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = mac(10f)), contentAlignment = Alignment.Center) {
+        Text(text, color = if (tint != null) Color.White else ink, fontSize = (12f * LocalMacScale.current).sp,
+            fontWeight = if (tint != null) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
     }
 }

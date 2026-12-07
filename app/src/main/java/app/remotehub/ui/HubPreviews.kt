@@ -2,9 +2,13 @@
 package app.remotehub.ui
 
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import app.remotehub.model.Device
 import app.remotehub.model.ComfyBoxState
@@ -43,6 +47,11 @@ private val ComfyPreviewState = OnlinePreviewState.copy(
 
 /** 미리보기에서 실제 PC나 다른 앱으로 명령이 나가지 않게 합니다. */
 private object PreviewActions : HubActions {
+    override fun lockNow() = Unit
+    override fun askNasWake() = Unit
+    override fun answerNasWake(yes: Boolean) = Unit
+    override fun saveNas(config: app.remotehub.model.NasConfig) = Unit
+    override fun closePage() = Unit
     override fun askPower() = Unit
     override fun answerPower(yes: Boolean) = Unit
     override fun answerWakeConnect(yes: Boolean) = Unit
@@ -76,6 +85,8 @@ private object PreviewActions : HubActions {
     override fun setVisible(visible: Boolean) = Unit
     override fun setStatsOpen(open: Boolean) = Unit
     override fun unlock() = Unit
+    override fun setLockEnabled(enabled: Boolean) = Unit
+    override fun setLockAfter(minutes: Int) = Unit
     override fun dismissError() = Unit
 }
 
@@ -99,7 +110,7 @@ private fun CoverLockedPreview() { HubApp(OnlinePreviewState.copy(locked = true)
 @Composable
 private fun WideOfflinePreview() { HubApp(OfflinePreviewState, PreviewActions) }
 
-@Preview(name = "펼침 · 켜짐 · 어두운 화면", widthDp = 932, heightDp = 704,
+@Preview(name = "펼침 · 켜짐 · 시스템 다크에서도 밝게", widthDp = 932, heightDp = 704,
     showSystemUi = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun WideOnlinePreview() { HubApp(OnlinePreviewState, PreviewActions) }
@@ -116,10 +127,12 @@ private fun WideLockedPreview() { HubApp(OnlinePreviewState.copy(locked = true),
 @Preview(name = "상태·기록 펼침", widthDp = 932, heightDp = 704)
 @Composable
 private fun StatusOpenPreview() {
-    RemoteHubTheme {
+    RemoteHubTheme(light = true) {
         Surface(color = MaterialTheme.colorScheme.background) {
-            HubScreen(OnlinePreviewState.copy(lightsDark = true, monitorOff = true, screenLocked = true),
-                PreviewActions, statsOpen = true, onStatsToggle = {}, onSettings = {})
+            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                HubScreen(OnlinePreviewState.copy(lightsDark = true, monitorOff = true, screenLocked = true),
+                    PreviewActions, statsOpen = true, onStatsToggle = {}, onSettings = {})
+            }
         }
     }
 }
@@ -127,9 +140,11 @@ private fun StatusOpenPreview() {
 @Preview(name = "커버 · 설정", widthDp = 475, heightDp = 751)
 @Composable
 private fun SettingsPreview() {
-    RemoteHubTheme {
+    RemoteHubTheme(light = true) {
         Surface(color = MaterialTheme.colorScheme.background) {
-            SettingsScreen(OnlinePreviewState, PreviewActions, onBack = {}, onSaved = {})
+            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                SettingsScreen(OnlinePreviewState, PreviewActions, onBack = {}, onSaved = {})
+            }
         }
     }
 }
@@ -146,7 +161,33 @@ private fun PowerQuestionPreview() { HubApp(OnlinePreviewState.copy(powerQuestio
 @Composable
 private fun WideComfyBoxPreview() { HubApp(ComfyPreviewState, PreviewActions) }
 
-@Preview(name = "커버 · ComfyBox 질문 · 어두운 화면", widthDp = 475, heightDp = 751,
+@Preview(name = "커버 · ComfyBox 질문", widthDp = 475, heightDp = 751,
     showSystemUi = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun CoverComfyQuestionPreview() { HubApp(ComfyPreviewState.copy(powerQuestion = false), PreviewActions) }
+
+@Preview(name = "커버 가로 · 켜짐", widthDp = 751, heightDp = 475, showSystemUi = true)
+@Composable
+private fun CoverLandscapeOnlinePreview() { HubApp(OnlinePreviewState, PreviewActions) }
+
+@Preview(name = "커버 가로 · 꺼짐", widthDp = 751, heightDp = 475, showSystemUi = true)
+@Composable
+private fun CoverLandscapeOfflinePreview() { HubApp(OfflinePreviewState, PreviewActions) }
+
+@Preview(name = "커버 · 모니터 꺼짐 · 화면 잠김", widthDp = 475, heightDp = 751, showSystemUi = true)
+@Composable
+private fun CoverMonitorOffPreview() {
+    HubApp(OnlinePreviewState.copy(monitorOff = true, screenLocked = true, lightsDark = true), PreviewActions)
+}
+
+@Preview(name = "커버 · 어두운 설정", widthDp = 475, heightDp = 751)
+@Composable
+private fun DarkSettingsPreview() {
+    RemoteHubTheme(light = false) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                SettingsScreen(OfflinePreviewState, PreviewActions, onBack = {}, onSaved = {})
+            }
+        }
+    }
+}

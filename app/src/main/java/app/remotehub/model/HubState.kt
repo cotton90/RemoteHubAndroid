@@ -46,10 +46,26 @@ data class HubState(
     val tailscaleOff: Boolean = false,
     /** 앱 잠금: 지문이나 화면 잠금으로 열어야 하는 상태인지 */
     val locked: Boolean = false,
+    /** 앱 잠금을 쓰는지 (끄면 앱을 열 때 지문을 묻지 않는다) */
+    val lockEnabled: Boolean = true,
+    /** 앱을 나간 뒤 다시 잠그기까지의 시간(분). 0 = 나가면 바로, -1 = 앱을 새로 켤 때만 */
+    val lockAfterMinutes: Int = 1,
     val log: List<LogEntry> = emptyList(),
+
+    // NAS (Mac 앱과 같다: 상태 확인과 켜기)
+    val nas: NasConfig = NasConfig(),
+    val nasReach: Reach = Reach.Unknown,
+    /** NAS를 켜는 동안의 안내 문구 */
+    val nasBusy: String? = null,
+    /** 모니터 아래의 질문: "NAS를 켤까요?" */
+    val nasQuestion: Boolean = false,
+    /** 앱 안에서 열어 둔 웹 페이지. 없으면 null */
+    val page: WebPage? = null,
 )
 
-data class PcStats(val cpuPercent: Int, val ramUsedMb: Int, val ramTotalMb: Int) {
+data class PcStats(val cpuPercent: Int, val ramUsedMb: Int, val ramTotalMb: Int,
+                   /** PC가 마지막으로 켜진 시각. 모르면 null */
+                   val bootedAtMillis: Long? = null) {
     val ramPercent: Int get() = if (ramTotalMb > 0) ramUsedMb * 100 / ramTotalMb else 0
 }
 
@@ -108,5 +124,17 @@ interface HubActions {
     /** CPU·램은 상태 패널을 펼친 동안만 받는다 */
     fun setStatsOpen(open: Boolean)
     fun unlock()
+    /** 앱 잠금을 켜거나 끈다. 끌 때는 본인 확인을 한 번 거친다. */
+    fun setLockEnabled(enabled: Boolean)
+    /** 자동 잠금 시간(분)을 바꾼다. 0 = 나가면 바로, -1 = 앱을 새로 켤 때만 */
+    fun setLockAfter(minutes: Int)
+    /** 지금 바로 앱을 잠근다 */
+    fun lockNow()
     fun dismissError()
+
+    // NAS와 앱 안의 웹 페이지
+    fun askNasWake()
+    fun answerNasWake(yes: Boolean)
+    fun saveNas(config: NasConfig)
+    fun closePage()
 }

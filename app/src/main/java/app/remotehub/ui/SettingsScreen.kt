@@ -1,4 +1,4 @@
-// 입력 중인 설정은 초안으로 두고, 저장과 복사는 HubActions에 맡깁니다.
+// PC 입력값은 초안으로 두고, 저장과 복사는 HubActions에 맡깁니다.
 package app.remotehub.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
 import app.remotehub.model.HubActions
 import app.remotehub.model.HubState
 
-/** PC 주소를 편집하고, 이 폰을 등록할 공개 키와 설정 스크립트를 복사합니다. */
+/** PC 주소와 앱 잠금을 설정하고, 이 폰을 등록할 키와 설정 스크립트를 복사합니다. */
 @Composable
 internal fun SettingsScreen(state: HubState, actions: HubActions, onBack: () -> Unit, onSaved: () -> Unit) {
     val device = state.device
@@ -90,6 +90,7 @@ internal fun SettingsScreen(state: HubState, actions: HubActions, onBack: () -> 
                         if (portValid) "보통 3389를 사용해요." else "1~65535 사이의 숫자를 입력하세요.",
                         KeyboardType.Number, isError = !portValid)
                 }
+                AppLockSettings(state, actions)
                 SettingsSection("PC 켜기", "꺼진 PC를 켜려면 아래 정보도 필요해요.") {
                     SettingsField("MAC 주소", mac, { mac = it }, "PC 유선 랜카드의 주소예요. 예: AA:BB:CC:DD:EE:FF", KeyboardType.Ascii)
                     SettingsField("공유기 주소", relay, { relay = it }, "집 밖에서 켜기 신호를 대신 보낼 공유기의 Tailscale 주소예요.", KeyboardType.Uri)
@@ -98,6 +99,7 @@ internal fun SettingsScreen(state: HubState, actions: HubActions, onBack: () -> 
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+                NasSettings(state, actions)
                 SettingsSection("이 폰의 키", "이 공개 키를 PC와 공유기에 등록하면 암호를 매번 입력하지 않아도 돼요.") {
                     Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)) {
                         Text(key ?: "이 폰의 키를 준비하고 있어요…", Modifier.fillMaxWidth().padding(12.dp),
@@ -124,7 +126,7 @@ internal fun SettingsScreen(state: HubState, actions: HubActions, onBack: () -> 
 
 /** 설명과 입력란을 묶어 설정의 목적이 먼저 보이게 합니다. */
 @Composable
-private fun SettingsSection(title: String, detail: String, content: @Composable () -> Unit) {
+internal fun SettingsSection(title: String, detail: String, content: @Composable () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

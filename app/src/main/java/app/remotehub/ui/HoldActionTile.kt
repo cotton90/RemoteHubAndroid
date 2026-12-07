@@ -21,6 +21,8 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
@@ -35,7 +37,6 @@ internal fun HoldActionTile(
     enabled: Boolean,
     tint: Color,
     modifier: Modifier = Modifier,
-    large: Boolean = false,
     onShortPress: () -> Unit,
     onHeld: () -> Unit,
     icon: @Composable () -> Unit,
@@ -85,5 +86,5 @@ internal fun HoldActionTile(
                 }
             })
         }
-    TileFace(title, enabled, tint, modifier.then(gesture), large = large, fill = { progress.value }, icon = icon)
+    TileFace(title, enabled, tint, modifier.then(gesture), fill = { progress.value }, icon = icon)
 }

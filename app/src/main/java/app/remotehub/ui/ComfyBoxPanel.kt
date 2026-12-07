@@ -73,9 +73,9 @@ internal fun ComfyBoxPanel(
             .clickable(role = Role.Button, onClickLabel = if (expanded) "접기" else "펴기") { onExpandedChange(!expanded) },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Image(painterResource(R.drawable.comfybox), contentDescription = null, Modifier.size(18.dp))
-            Text("ComfyBox", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("ComfyBox", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Text(state.comfyBusy ?: if (box?.running == true && !box.answered) "응답 기다리는 중…" else comfyStatus(state.comfy),
-                Modifier.weight(1f), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Modifier.weight(1f), fontSize = 12.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -83,14 +83,14 @@ internal fun ComfyBoxPanel(
         ProgressMeter((box?.percent ?: 0).coerceIn(0, 100) / 100f, sky, lilac)
         if (expanded) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(bodyScroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(comfyStatus(state.comfy) + " · 총 ${box?.done ?: 0}개", fontSize = 10.sp, lineHeight = 14.sp,
+                Text(comfyStatus(state.comfy) + " · 총 ${box?.done ?: 0}개", fontSize = 12.sp, lineHeight = 17.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when (boxState) {
-                    "starting" -> Text("ComfyUI 켜는 중…", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    "stopping" -> Text("ComfyUI 끄는 중…", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    "starting" -> Text("ComfyUI 켜는 중…", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    "stopping" -> Text("ComfyUI 끄는 중…", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     "running" -> {
                         if (flows.isEmpty()) Text("ComfyUI에 열린 워크플로우 탭을 읽는 중이거나 없습니다",
-                            fontSize = 11.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         flows.forEachIndexed { index, flow ->
                             ComfyFlowRow(flow, box?.percent ?: 0, enabled, actions)
                             if (index != flows.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.5.dp)
@@ -112,7 +112,7 @@ internal fun ComfyBoxPanel(
                             }
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("모두 끝나면", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("모두 끝나면", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf("그대로" to "", "절전" to "sleep", "종료" to "shutdown").forEach { (title, mode) ->
                                     val current = box?.whenDone.orEmpty()

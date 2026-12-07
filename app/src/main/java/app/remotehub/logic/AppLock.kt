@@ -21,23 +21,27 @@ object AppLock {
     fun needed(context: Context): Boolean =
         context.getSystemService(KeyguardManager::class.java).isDeviceSecure
 
-    fun ask(hub: Hub) {
+    /** 앱을 열 때 잠가야 하는지: 잠금을 켜 두었고 폰에 화면 잠금이 있을 때 */
+    fun lockedAtStart(hub: Hub): Boolean = hub.settings.lockEnabled && needed(hub.context)
+
+    /** 지문이나 폰 잠금을 묻고, 맞으면 onSuccess를 부른다. */
+    fun ask(title: String, onSuccess: () -> Unit) {
         val activity = activity.get() ?: return
         val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                hub.set { copy(locked = false) }
-            }
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onSuccess()
         })
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle("원격 센터 잠금 풀기")
+                .setTitle(title)
                 .setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
                 .build()
         )
     }
 
-    /** 앱이 한동안 뒤에 가 있었으면 다시 잠근다. */
+    /** 앱이 정해 둔 시간보다 오래 뒤에 가 있었으면 다시 잠근다. */
     fun relockIfAway(hub: Hub, awayMillis: Long) {
-        if (awayMillis > 60_000 && needed(hub.context)) hub.set { copy(locked = true) }
+        val minutes = hub.settings.lockAfterMinutes
+        if (!lockedAtStart(hub) || minutes < 0) return
+        if (awayMillis >= minutes * 60_000L) hub.set { copy(locked = true) }
     }
 }

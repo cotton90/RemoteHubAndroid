@@ -5,7 +5,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -29,7 +28,7 @@ import app.remotehub.model.Reach
 
 /** 모니터 그림에서 전원 확인을 열고, 옆의 작은 타일로 앱을 엽니다. */
 @Composable
-internal fun PcOverview(state: HubState, actions: HubActions, large: Boolean = false) {
+internal fun PcOverview(state: HubState, actions: HubActions, modifier: Modifier = Modifier) {
     val online = state.reach == Reach.Online
     val configured = state.device.isConfigured
     val canAsk = configured && state.reach != Reach.Unknown && state.busy == null
@@ -38,10 +37,10 @@ internal fun PcOverview(state: HubState, actions: HubActions, large: Boolean = f
         online -> R.drawable.pc_on
         else -> R.drawable.pc_off
     }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val pictureSize = (maxWidth - if (large) 158.dp else 130.dp).coerceIn(120.dp, if (large) 286.dp else 212.dp)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically) {
+    val tileSize = mac(Mac.Tile)
+    val pictureSize = mac(Mac.Monitor)
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Row(horizontalArrangement = Arrangement.spacedBy(mac(Mac.MonitorGap)), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(pictureSize)
                     .then(if (canAsk) Modifier.clickable(role = Role.Button,
@@ -60,11 +59,11 @@ internal fun PcOverview(state: HubState, actions: HubActions, large: Boolean = f
                     modifier = Modifier.size(pictureSize).alpha(if (state.reach == Reach.Unknown && state.busy == null) 0.55f else 1f),
                     contentScale = ContentScale.Fit)
                 if (state.busy != null || (configured && state.reach == Reach.Unknown)) {
-                    CircularProgressIndicator(Modifier.size(24.dp).offset(y = -(pictureSize * 0.09f)),
+                    CircularProgressIndicator(Modifier.size(mac(18f)).offset(y = -(pictureSize * 0.09f)),
                         color = Color.White, strokeWidth = 2.5.dp)
                 }
             }
-            ShortcutGrid(state, actions, large)
+            ShortcutGrid(state, actions, tileSize)
         }
     }
 }

@@ -25,11 +25,11 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     tint: Color = MaterialTheme.colorScheme.onSurface, selected: Boolean = false) {
-    Box(modifier.heightIn(min = 40.dp).alpha(if (enabled) 1f else 0.4f).clip(RoundedCornerShape(7.dp))
+    Box(modifier.heightIn(min = 44.dp).alpha(if (enabled) 1f else 0.4f).clip(RoundedCornerShape(7.dp))
         .background(if (selected) tint else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.065f))
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center) {
-        Text(text, color = if (selected) Color.White else tint, fontSize = 11.sp, lineHeight = 14.sp,
+        Text(text, color = if (selected) Color.White else tint, fontSize = 13.sp, lineHeight = 17.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, textAlign = TextAlign.Center)
     }
 }

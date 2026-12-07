@@ -80,7 +80,8 @@ internal fun Hub.syncStreams() {
                 val cpu = parts[1].toIntOrNull() ?: return@stream
                 val used = parts[2].toIntOrNull() ?: return@stream
                 val total = parts[3].toIntOrNull() ?: return@stream
-                set { copy(stats = PcStats(cpu, used, total)) }
+                val booted = parts.getOrNull(5)?.toLongOrNull()?.takeIf { it > 0 }?.times(1000)
+                set { copy(stats = PcStats(cpu, used, total, booted)) }
             }
             delay(10_000)
         }

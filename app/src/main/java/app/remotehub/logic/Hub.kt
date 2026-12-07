@@ -14,6 +14,7 @@ import app.remotehub.model.Shortcut
 import app.remotehub.model.HubActions
 import app.remotehub.model.HubState
 import app.remotehub.model.LogEntry
+import app.remotehub.model.NasConfig
 import app.remotehub.model.PcAction
 import app.remotehub.model.Reach
 import kotlinx.coroutines.Job
@@ -31,7 +32,13 @@ class Hub(app: Application) : AndroidViewModel(app), HubActions {
     internal val key = SshKey(app)
     internal val ssh = Ssh(app, key)
 
-    private val mutable = MutableStateFlow(HubState(device = settings.device, locked = AppLock.needed(app)))
+    private val mutable = MutableStateFlow(HubState(
+        device = settings.device,
+        locked = settings.lockEnabled && AppLock.needed(app),
+        lockEnabled = settings.lockEnabled,
+        lockAfterMinutes = settings.lockAfterMinutes,
+        nas = settings.nas,
+    ))
     val state: StateFlow<HubState> = mutable
 
     /** PC에 보내는 명령을 한 줄로 세운다. 겹쳐 보내면 PC의 예약 작업이 서로 덮어쓴다. */
@@ -52,6 +59,12 @@ class Hub(app: Application) : AndroidViewModel(app), HubActions {
     internal var diagnosisJob: Job? = null
     /** 이번에 켜진 뒤로 PC의 절전 예약을 확인했는지 */
     internal var sleepChecked = false
+
+    // NAS
+    internal var nasJob: Job? = null
+    internal var nasQuestionJob: Job? = null
+    /** NAS가 연달아 응답하지 않은 횟수 */
+    internal var nasMisses = 0
 
     // ComfyBox
     internal var comfyJob: Job? = null
@@ -125,7 +138,16 @@ class Hub(app: Application) : AndroidViewModel(app), HubActions {
     override fun copySetupScript() = copy("PC 설정 스크립트", PcCommands.registerKey(key.publicLine), "스크립트를 복사했습니다. PC의 관리자 PowerShell에 붙여 넣으세요.")
     override fun copyPublicKey() = copy("SSH 공개 키", key.publicLine, "이 폰의 키를 복사했습니다")
     override fun dismissError() = set { copy(error = null) }
-    override fun unlock() = AppLock.ask(this)
+    override fun unlock() = AppLock.ask("ianRemote 잠금 풀기") { set { copy(locked = false) } }
+    override fun setLockEnabled(enabled: Boolean) = changeLockEnabled(enabled)
+    override fun setLockAfter(minutes: Int) = changeLockAfter(minutes)
+
+    override fun lockNow() { if (AppLock.lockedAtStart(this)) set { copy(locked = true) } }
+
+    override fun askNasWake() = startAskNasWake()
+    override fun answerNasWake(yes: Boolean) = startAnswerNasWake(yes)
+    override fun saveNas(config: NasConfig) = keepNas(config)
+    override fun closePage() = set { copy(page = null) }
 
     override fun saveDevice(device: Device) {
         settings.device = device
@@ -137,7 +159,8 @@ class Hub(app: Application) : AndroidViewModel(app), HubActions {
 
     override fun setVisible(visible: Boolean) {
         this.visible = visible
-        if (visible) startRefreshing() else { refreshJob?.cancel(); stopStreams() }
+        if (visible) { startRefreshing(); startNasRefreshing() }
+        else { refreshJob?.cancel(); nasJob?.cancel(); stopStreams() }
     }
 
     override fun setStatsOpen(open: Boolean) {

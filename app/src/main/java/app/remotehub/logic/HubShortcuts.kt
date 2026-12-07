@@ -1,11 +1,12 @@
-// 바로가기: 저장·삭제, 그리고 실행 (PC 프로그램은 PC에서, 웹 주소와 폰 앱은 이 폰에서)
+// 바로가기: 저장·삭제, 그리고 실행 (PC 프로그램은 PC에서, 웹 주소는 앱 안에서, 폰 앱은 이 폰에서)
 
 package app.remotehub.logic
 
 import android.content.Intent
-import android.net.Uri
 import androidx.lifecycle.viewModelScope
+import app.remotehub.model.Reach
 import app.remotehub.model.Shortcut
+import app.remotehub.model.WebPage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 
@@ -28,17 +29,15 @@ private fun Hub.keepShortcuts(list: List<Shortcut>) {
 internal fun Hub.startLaunch(shortcut: Shortcut) {
     val path = shortcut.path.trim()
     when {
-        shortcut.isLink -> openLink(path)
+        // 꺼진 NAS는 열어도 빈 화면이라, 꺼져 있다고만 알린다 (켜기는 상태 패널에서).
+        shortcut.isNas && state.value.nasReach == Reach.Offline -> show("NAS가 꺼져 있습니다")
+        shortcut.isNas && state.value.nasBusy != null -> Unit
+        shortcut.isLink -> set { copy(page = WebPage(shortcut.name.ifBlank { path }, path)) }
         shortcut.isPhoneApp -> openPhoneApp(shortcut.name, path.removePrefix("app:").trim())
         // 켜져 있는 ComfyBox를 다시 누르면 또 띄우지 않고, 종료할지 묻는다.
         shortcut.isComfyBox && state.value.comfyBox?.running == true -> askComfyQuit()
         else -> launchOnPc(shortcut)
     }
-}
-
-private fun Hub.openLink(address: String) {
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        .onFailure { show("주소를 열지 못했습니다", error = true) }
 }
 
 /** 폰에 설치된 앱을 연다. "ugreen"은 UGREEN NAS 앱을 뜻한다 (패키지 이름이 판마다 달라서 따로 찾는다). */

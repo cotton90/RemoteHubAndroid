@@ -6,6 +6,10 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.withContext
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -27,6 +31,17 @@ object Network {
     }
 
     /** VPN(Tailscale)이 켜져 있는지. Tailscale인지까지는 알 수 없어서 "VPN이 하나도 없으면 꺼짐"으로 본다. */
+    /** 주소들에 동시에 ping을 한 번씩 보내고, 하나라도 응답했는지 알려 준다. */
+    suspend fun anyAnswers(hosts: List<String>): Boolean = coroutineScope {
+        hosts.map { host -> async(Dispatchers.IO) { ping(host) } }.awaitAll().any { it }
+    }
+
+    private fun ping(host: String): Boolean = runCatching {
+        val process = ProcessBuilder("/system/bin/ping", "-c", "1", "-W", "2", host).redirectErrorStream(true).start()
+        // 출력은 몇 줄뿐이라 읽지 않고 두어도 막히지 않는다 (먼저 닫으면 ping이 실패로 끝난다).
+        if (!process.waitFor(4, TimeUnit.SECONDS)) { process.destroy(); false } else process.exitValue() == 0
+    }.getOrDefault(false)
+
     fun vpnIsOn(context: Context): Boolean {
         val manager = context.getSystemService(ConnectivityManager::class.java)
         return manager.allNetworks.any { manager.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }
